@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>aiin.by — временно недоступен</title>
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#0b1020">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1020'/%3E%3Cpath d='M20 44V20h10a10 10 0 0 1 0 20h-6m0 0v4' stroke='%237dd3fc' stroke-width='5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #070a16;
+      --card: rgba(255,255,255,.045);
+      --border: rgba(255,255,255,.10);
+      --text: #e7eaf3;
+      --muted: #9aa3b8;
+      --accent: #7dd3fc;
+      --warn: #fbbf24;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      min-height: 100%;
+    }
+
+    body {
+      margin: 0;
+      padding: 24px;
+      display: grid;
+      place-items: center;
+      background:
+        radial-gradient(1200px 600px at 50% -10%, rgba(125,211,252,.13), transparent 60%),
+        radial-gradient(700px 400px at 90% 10%, rgba(251,191,36,.08), transparent 55%),
+        var(--bg);
+      color: var(--text);
+      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+      line-height: 1.6;
+    }
+
+    main {
+      width: min(760px, 100%);
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: clamp(24px, 5vw, 48px);
+      box-shadow: 0 24px 80px rgba(0,0,0,.35);
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(251,191,36,.28);
+      color: #fde68a;
+      background: rgba(251,191,36,.09);
+      font-size: 13px;
+      font-weight: 650;
+      letter-spacing: .02em;
+      white-space: nowrap;
+    }
+
+    .badge::before {
+      content: "";
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--warn);
+      box-shadow: 0 0 0 4px rgba(251,191,36,.14);
+    }
+
+    h1 {
+      margin: 18px 0 12px;
+      font-size: clamp(30px, 7vw, 46px);
+      line-height: 1.1;
+      letter-spacing: -.02em;
+    }
+
+    .accent {
+      color: var(--accent);
+    }
+
+    p {
+      margin: 12px 0 0;
+      color: var(--muted);
+      font-size: 16px;
+    }
+
+    .facts {
+      margin: 24px 0 0;
+      padding: 18px;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      background: rgba(255,255,255,.025);
+      display: grid;
+      gap: 10px;
+    }
+
+    .row {
+      display: flex;
+      gap: 10px;
+      align-items: baseline;
+    }
+
+    .row b {
+      color: var(--text);
+      min-width: 190px;
+      font-weight: 650;
+    }
+
+    .row span {
+      color: var(--muted);
+    }
+
+    .divider {
+      height: 1px;
+      margin: 24px 0 0;
+      background: var(--border);
+    }
+
+    .meta {
+      margin-top: 18px;
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      color: rgba(154,163,184,.75);
+      font-size: 13px;
+    }
+
+    .brand {
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: var(--text);
+    }
+
+    @media (max-width: 560px) {
+      .row { flex-direction: column; gap: 2px; }
+      .row b { min-width: 0; }
+      .meta { flex-direction: column; gap: 6px; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <span class="badge">Инцидент у провайдера</span>
+    <h1>aiin.by <span class="accent">временно недоступен</span></h1>
+    <p>
+      Наши production-сервисы размещены у хостинг-провайдера ActiveCloud,
+      который сейчас восстанавливается после инцидента информационной
+      безопасности. Из-за этого сайт, кабинет, API и авторизация AIIN
+      временно недоступны.
+    </p>
+
+    <div class="facts">
+      <div class="row"><b>Сайт и кабинет</b><span>временно недоступны</span></div>
+      <div class="row"><b>API и авторизация</b><span>временно недоступны</span></div>
+      <div class="row"><b>Действия клиента</b><span>не требуются</span></div>
+      <div class="row"><b>Причина</b><span>авария/инцидент ИБ у ActiveCloud</span></div>
+      <div class="row"><b>Последнее обновление</b><span>11 ноября 2026, 07:30 UTC (10:30 Минск)</span></div>
+    </div>
+
+    <p>
+      Мы вернем сервис сразу после восстановления инфраструктуры
+      и проверки целостности данных.
+    </p>
+
+    <div class="divider"></div>
+    <div class="meta">
+      <span class="brand">AIIN</span>
+      <span>status page</span>
+    </div>
+  </main>
+</body>
+</html>
