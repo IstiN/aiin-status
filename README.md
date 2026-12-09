@@ -30,9 +30,9 @@ After recovery, switch the DNS records back to the production IP
 (api, billing, platform, auth, www product_config, drive 401, obs healthz, CORS
 preflight, driveSync config) and sends a Telegram message when a probe still fails
 after a 20 s retry. Script: `monitor/monitor_probes.sh`. Logs are public, so nothing
-secret is printed (the chat id is masked).
+secret is printed (chat id and token are secrets, masked).
 
-- Settings: secret `TELEGRAM_BOT_TOKEN`, variable `AIN_TG_CHAT_ID`.
+- Settings: secrets `TELEGRAM_BOT_TOKEN` and `AIN_TG_CHAT_ID`.
 - `.github/workflows/keepalive.yml` re-enables the workflows monthly so GitHub's
   60-day inactivity auto-disable never stops the monitor.
 - Moved here from the private IstiN/aiin repo (public repos get free Actions minutes).
