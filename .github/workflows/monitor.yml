@@ -3,7 +3,8 @@ name: Monitor
 # Public-surface probes for aiin.by + Telegram alert on failure.
 # Moved from the private IstiN/aiin repo: public repos get free, unlimited
 # GitHub-hosted minutes. Logs here are PUBLIC: nothing secret is printed, the
-# chat id is masked, and every probed host is already public.
+# chat id and bot token are repo secrets (GitHub masks them), and every probed
+# host is already public.
 # Probes: monitor/monitor_probes.sh. Keepalive: .github/workflows/keepalive.yml.
 
 on:
@@ -25,17 +26,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 8
     env:
-      # Chat id: repo variable (set with: gh variable set AIN_TG_CHAT_ID --body "<id>").
-      AIN_TG_CHAT_ID: ${{ vars.AIN_TG_CHAT_ID }}
-      # Bot token: repo secret TELEGRAM_BOT_TOKEN (never echoed).
+      # Both are repo SECRETS (not variables) so they are masked in public logs:
+      #   gh secret set AIN_TG_CHAT_ID ; gh secret set TELEGRAM_BOT_TOKEN
+      AIN_TG_CHAT_ID: ${{ secrets.AIN_TG_CHAT_ID }}
       AIN_TG_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
     steps:
-      - name: Mask alert config and check it is present
+      - name: Check alert config is present
         run: |
-          if [[ -n "${AIN_TG_CHAT_ID:-}" ]]; then
-            echo "::add-mask::${AIN_TG_CHAT_ID}"
-          else
-            echo "::warning title=Telegram alerts off::repo variable AIN_TG_CHAT_ID is not set - probes run, but no alert will be sent"
+          if [[ -z "${AIN_TG_CHAT_ID:-}" ]]; then
+            echo "::warning title=Telegram alerts off::repo secret AIN_TG_CHAT_ID is not set - probes run, but no alert will be sent"
           fi
           if [[ -z "${AIN_TG_BOT_TOKEN:-}" ]]; then
             echo "::warning title=Telegram alerts off::repo secret TELEGRAM_BOT_TOKEN is not set - probes run, but no alert will be sent"
