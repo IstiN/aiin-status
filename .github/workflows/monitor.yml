@@ -1,0 +1,49 @@
+name: Monitor
+
+# Public-surface probes for aiin.by + Telegram alert on failure.
+# Moved from the private IstiN/aiin repo: public repos get free, unlimited
+# GitHub-hosted minutes. Logs here are PUBLIC: nothing secret is printed, the
+# chat id is masked, and every probed host is already public.
+# Probes: monitor/monitor_probes.sh. Keepalive: .github/workflows/keepalive.yml.
+
+on:
+  schedule:
+    # Every 10 minutes (offset from the top of the hour: fewer dropped runs).
+    - cron: '4-59/10 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: monitor-production
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    name: Production probes
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      # Chat id: repo variable (set with: gh variable set AIN_TG_CHAT_ID --body "<id>").
+      AIN_TG_CHAT_ID: ${{ vars.AIN_TG_CHAT_ID }}
+      # Bot token: repo secret TELEGRAM_BOT_TOKEN (never echoed).
+      AIN_TG_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+    steps:
+      - name: Mask alert config and check it is present
+        run: |
+          if [[ -n "${AIN_TG_CHAT_ID:-}" ]]; then
+            echo "::add-mask::${AIN_TG_CHAT_ID}"
+          else
+            echo "::warning title=Telegram alerts off::repo variable AIN_TG_CHAT_ID is not set - probes run, but no alert will be sent"
+          fi
+          if [[ -z "${AIN_TG_BOT_TOKEN:-}" ]]; then
+            echo "::warning title=Telegram alerts off::repo secret TELEGRAM_BOT_TOKEN is not set - probes run, but no alert will be sent"
+          fi
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          sparse-checkout: monitor
+      - name: Probe production surface
+        run: bash monitor/monitor_probes.sh
