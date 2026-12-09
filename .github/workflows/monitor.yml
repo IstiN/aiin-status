@@ -12,6 +12,11 @@ on:
     # Every 10 minutes (offset from the top of the hour: fewer dropped runs).
     - cron: '4-59/10 * * * *'
   workflow_dispatch:
+    inputs:
+      send_test_alert:
+        description: Send one short Telegram test message (verifies the bot token and chat id)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -39,6 +44,13 @@ jobs:
           if [[ -z "${AIN_TG_BOT_TOKEN:-}" ]]; then
             echo "::warning title=Telegram alerts off::repo secret TELEGRAM_BOT_TOKEN is not set - probes run, but no alert will be sent"
           fi
+      - name: Telegram test alert (manual runs only)
+        if: github.event_name == 'workflow_dispatch' && inputs.send_test_alert
+        run: |
+          curl -fsS -m 15 "https://api.telegram.org/bot${AIN_TG_BOT_TOKEN}/getMe" -o /dev/null && echo "getMe ok (token valid)"
+          curl -fsS -m 15 -X POST "https://api.telegram.org/bot${AIN_TG_BOT_TOKEN}/sendMessage" \
+            --data-urlencode "chat_id=${AIN_TG_CHAT_ID}" \
+            --data-urlencode "text=aiin-status monitor: test alert" -o /dev/null && echo "test message sent"
       - name: Checkout
         uses: actions/checkout@v5
         with:
