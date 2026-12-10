@@ -154,6 +154,9 @@ curl_probe() {
   out="${out%$'\n'*}"
   if [[ "$HTTP_CODE" == "000" ]] && grep -q 'curl: (6)' "$err"; then
     host="$(sed -E 's#^https?://([^/]+).*#\1#' <<<"$url")"
+    # Evidence for the DNS-evidence step (monitor/dns_evidence.py): remember that
+    # curl exit 6 happened, and for which host.
+    echo "$host" >> "${AIN_DNS_FLAG:-/tmp/ain_dns_flag}"
     if ip="$(doh_lookup "$host")"; then
       echo "WARN system resolver failed for $host — retrying with --resolve $host:443:$ip (DoH)" >&2
       echo "$host" >> "$TMP_FALLBACK"
@@ -352,24 +355,54 @@ if [[ ${#failures[@]} -gt 0 ]]; then
   done
 fi
 
-if [[ ${#failures[@]} -eq 0 ]]; then
+# NS probes (monitor/ns_probe.py, run by the workflow just before this script)
+# leave their verdict in AIN_NS_ALERT_FILE: non-empty = an authoritative
+# nameserver kept failing across its retries (a real incident).
+ns_alert=""
+if [[ -n "${AIN_NS_ALERT_FILE:-}" && -s "$AIN_NS_ALERT_FILE" ]]; then
+  ns_alert="$(cat "$AIN_NS_ALERT_FILE")"
+fi
+
+if [[ ${#failures[@]} -eq 0 && -z "$ns_alert" ]]; then
   echo "All probes passed. (resolver fallbacks used: $(fallback_count))"
   exit 0
 fi
 
-echo "${#failures[@]} probe(s) failed: ${failures[*]} (resolver fallbacks used: $(fallback_count))"
+if [[ ${#failures[@]} -gt 0 ]]; then
+  echo "${#failures[@]} probe(s) failed: ${failures[*]} (resolver fallbacks used: $(fallback_count))"
+fi
+[[ -n "$ns_alert" ]] && echo "NS incident: $ns_alert"
+
+if [[ -n "${GITHUB_RUN_ID:-}" ]]; then
+  run_url="${GITHUB_SERVER_URL:-https://github.com}/${GITHUB_REPOSITORY:-IstiN/aiin-status}/actions/runs/$GITHUB_RUN_ID"
+else
+  run_url="${GITHUB_SERVER_URL:-https://github.com}/${GITHUB_REPOSITORY:-IstiN/aiin-status}/actions/workflows/monitor.yml"
+fi
+msg=""
+if [[ -n "$ns_alert" ]]; then
+  if [[ ${#failures[@]} -eq 0 ]]; then
+    msg+="⚠️ DNS warning (HTTP-проверки пока проходят, вероятно из кешей):"$'\n'
+  else
+    msg+="🔴 DNS:"$'\n'
+  fi
+  msg+="$ns_alert"$'\n'
+fi
+if [[ ${#failures[@]} -gt 0 ]]; then
+  msg+="🔴 AIIN monitor: ${#failures[@]} probe(s) failed (persisted after retries):"$'\n'"${failures[*]}"$'\n'
+fi
+msg+="run: $run_url (доказательства: артефакт dns-evidence-*)"
 
 # Telegram alert (best-effort: alerting problems must not mask probe results).
 chat_id="${AIN_TG_CHAT_ID:-}"
 token="${AIN_TG_BOT_TOKEN:-}"
-if [[ -z "$token" ]]; then
+if [[ "${AIN_ALERT_SUPPRESS:-0}" == "1" ]]; then
+  echo "Alert suppressed (AIN_ALERT_SUPPRESS=1). Message would have been:"
+  printf '%s\n' "$msg"
+elif [[ -z "$token" ]]; then
   echo "WARN: no bot token (AIN_TG_BOT_TOKEN env) — alert not sent"
 elif [[ ! "$chat_id" =~ ^-?[0-9]+$ ]]; then
   echo "WARN: AIN_TG_CHAT_ID is unset or still the placeholder — owner must set the repo variable; alert not sent"
 else
-  msg="🔴 AIIN monitor: ${#failures[@]} probe(s) failed (persisted after a ${RETRY_DELAY}s retry):
-${failures[*]}
-run: ${GITHUB_SERVER_URL:-https://github.com}/${GITHUB_REPOSITORY:-IstiN/aiin-status}/actions/workflows/monitor.yml"
   if curl -fsS -m 15 -X POST "https://api.telegram.org/bot${token}/sendMessage" \
       --data-urlencode "chat_id=${chat_id}" \
       --data-urlencode "text=${msg}" > /dev/null; then
