@@ -59,11 +59,68 @@ fallback_count() {
   grep -c . "$TMP_FALLBACK" 2>/dev/null || true
 }
 
+# aiin.by's authoritative servers (ns1/ns2.activeby.net, ActiveCloud). Used as
+# a last-resort lookup path that needs no public recursive resolver at all.
+# 2026-12-10 01:35Z: Google reported "Name servers did not respond
+# 178.159.252.109, 178.159.240.120" and Cloudflare served a stale answer
+# (EDE 0 Other Error) - the DoH fallback had nothing to return. Asking the
+# authoritative servers directly from the runner can still work when a public
+# resolver's network path to them is broken.
+readonly AUTH_NS='178.159.252.109 178.159.240.120'
+
+# auth_lookup HOST — first A record straight from the authoritative servers
+# (UDP, then TCP). Prints the IP or nothing. Needs python3 (present on runners).
+auth_lookup() {
+  command -v python3 >/dev/null 2>&1 || return 1
+  python3 - "$1" $AUTH_NS <<'PY'
+import socket, struct, sys, random
+host, servers = sys.argv[1], sys.argv[2:]
+def query(ip, tcp):
+    q = struct.pack('>HHHHHH', random.randint(0, 65535), 0, 1, 0, 0, 0)
+    q += b''.join(bytes([len(x)]) + x.encode() for x in host.split('.')) + b'\0' + struct.pack('>HH', 1, 1)
+    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM if tcp else socket.SOCK_DGRAM)
+    s.settimeout(4)
+    try:
+        if tcp:
+            s.connect((ip, 53)); s.sendall(struct.pack('>H', len(q)) + q)
+            n = struct.unpack('>H', s.recv(2))[0]; d = b''
+            while len(d) < n: d += s.recv(n - len(d))
+        else:
+            s.sendto(q, (ip, 53)); d = s.recv(4096)
+    finally:
+        s.close()
+    return d
+def skip_name(d, o):
+    while True:
+        if d[o] == 0: return o + 1
+        if d[o] & 0xC0 == 0xC0: return o + 2
+        o += 1 + d[o]
+for tcp in (False, True):
+    for ip in servers:
+        try:
+            d = query(ip, tcp)
+            an = struct.unpack('>H', d[6:8])[0]
+            o = skip_name(d, 12) + 4
+            for _ in range(an):
+                o = skip_name(d, o)
+                t, _, _, rl = struct.unpack('>HHIH', d[o:o + 10]); o += 10
+                if t == 1 and rl == 4:
+                    print('.'.join(str(b) for b in d[o:o + 4])); sys.exit(0)
+                o += rl
+        except Exception:
+            continue
+sys.exit(1)
+PY
+}
+
 # doh_lookup HOST — first A record from Google DNS (8.8.8.8) or Cloudflare
-# (1.1.1.1) over HTTPS; the resolver host is pinned so no system resolver is
-# involved anywhere on this path. Prints the IP or nothing.
+# (1.1.1.1) over HTTPS (resolver pinned, no system resolver involved), then
+# straight from the authoritative servers. Prints the IP or nothing. A failed
+# lookup is logged with its reason: before 2026-12-10 it was silent, so
+# "resolver fallbacks used: 0" could not tell "never needed" from "needed, got
+# nothing".
 doh_lookup() {
-  local host="$1" answer ip
+  local host="$1" answer ip why=""
   for pin in "dns.google:443:8.8.8.8|https://dns.google/resolve?type=A&name=" \
              "cloudflare-dns.com:443:1.1.1.1|https://cloudflare-dns.com/dns-query?type=A&name="; do
     answer="$(curl -sS -m 8 --resolve "${pin%%|*}" -H 'accept: application/dns-json' \
@@ -73,7 +130,14 @@ doh_lookup() {
       printf '%s\n' "$ip"
       return 0
     fi
+    why+=" ${pin%%:*}=Status:$(grep -o '"Status":[0-9]*' <<<"$answer" | head -1 | cut -d: -f2)"
   done
+  if ip="$(auth_lookup "$host")" && [[ -n "$ip" ]]; then
+    echo "WARN public DoH could not resolve $host (${why# }); authoritative servers answered $ip" >&2
+    printf '%s\n' "$ip"
+    return 0
+  fi
+  echo "WARN no resolver path could resolve $host (DoH${why}; authoritative ns1/ns2 silent) - real DNS outage" >&2
   return 1
 }
 
@@ -90,6 +154,9 @@ curl_probe() {
   out="${out%$'\n'*}"
   if [[ "$HTTP_CODE" == "000" ]] && grep -q 'curl: (6)' "$err"; then
     host="$(sed -E 's#^https?://([^/]+).*#\1#' <<<"$url")"
+    # Evidence for the DNS-evidence step (monitor/dns_evidence.py): remember that
+    # curl exit 6 happened, and for which host.
+    echo "$host" >> "${AIN_DNS_FLAG:-/tmp/ain_dns_flag}"
     if ip="$(doh_lookup "$host")"; then
       echo "WARN system resolver failed for $host — retrying with --resolve $host:443:$ip (DoH)" >&2
       echo "$host" >> "$TMP_FALLBACK"
@@ -249,22 +316,38 @@ run_pass() {
       [[ -n "${PASS_LABEL:-}" ]] && out="${PASS_LABEL}${out#ok   }"
     else
       failures+=("$probe")
+      [[ "$out" == *"Could not resolve host"* ]] && dns_class=1
     fi
     printf '%s\n' "$out"
   done
 }
 
+dns_class=0
 dns_report
 run_pass "${ALL_PROBES[@]}"
 
 if [[ ${#failures[@]} -gt 0 ]]; then
   first_failures=("${failures[@]}")
-  echo "--- ${#first_failures[@]} probe(s) failed; re-checking after ${RETRY_DELAY}s (a blip that recovers is not an outage) ---"
-  sleep "$RETRY_DELAY"
-  failures=()
-  PASS_LABEL="retry ok   "
-  run_pass "${first_failures[@]}"
-  unset PASS_LABEL
+  # A failure whose curl error was a resolver failure ("Could not resolve host")
+  # is a DNS outage, not an HTTP one. Public DNS blips last minutes, so those
+  # get up to AIN_MONITOR_DNS_RETRIES re-checks AIN_MONITOR_DNS_RETRY_DELAY
+  # apart (default 3 x 60s) before anything is sent; plain HTTP failures keep
+  # the single short retry.
+  attempts=1
+  delay="$RETRY_DELAY"
+  if (( dns_class )); then
+    attempts="${AIN_MONITOR_DNS_RETRIES:-3}"
+    delay="${AIN_MONITOR_DNS_RETRY_DELAY:-60}"
+  fi
+  for (( attempt = 1; attempt <= attempts && ${#failures[@]} > 0; attempt++ )); do
+    echo "--- ${#failures[@]} probe(s) failed; re-checking after ${delay}s (attempt $attempt/$attempts, dns_class=$dns_class) ---"
+    sleep "$delay"
+    retry_set=("${failures[@]}")
+    failures=()
+    PASS_LABEL="retry ok   "
+    run_pass "${retry_set[@]}"
+    unset PASS_LABEL
+  done
   for probe in "${first_failures[@]}"; do
     if [[ " ${failures[*]-} " != *" $probe "* ]]; then
       echo "RECOVERED $probe — passed on retry, not alerted"
@@ -272,24 +355,54 @@ if [[ ${#failures[@]} -gt 0 ]]; then
   done
 fi
 
-if [[ ${#failures[@]} -eq 0 ]]; then
+# NS probes (monitor/ns_probe.py, run by the workflow just before this script)
+# leave their verdict in AIN_NS_ALERT_FILE: non-empty = an authoritative
+# nameserver kept failing across its retries (a real incident).
+ns_alert=""
+if [[ -n "${AIN_NS_ALERT_FILE:-}" && -s "$AIN_NS_ALERT_FILE" ]]; then
+  ns_alert="$(cat "$AIN_NS_ALERT_FILE")"
+fi
+
+if [[ ${#failures[@]} -eq 0 && -z "$ns_alert" ]]; then
   echo "All probes passed. (resolver fallbacks used: $(fallback_count))"
   exit 0
 fi
 
-echo "${#failures[@]} probe(s) failed: ${failures[*]} (resolver fallbacks used: $(fallback_count))"
+if [[ ${#failures[@]} -gt 0 ]]; then
+  echo "${#failures[@]} probe(s) failed: ${failures[*]} (resolver fallbacks used: $(fallback_count))"
+fi
+[[ -n "$ns_alert" ]] && echo "NS incident: $ns_alert"
+
+if [[ -n "${GITHUB_RUN_ID:-}" ]]; then
+  run_url="${GITHUB_SERVER_URL:-https://github.com}/${GITHUB_REPOSITORY:-IstiN/aiin-status}/actions/runs/$GITHUB_RUN_ID"
+else
+  run_url="${GITHUB_SERVER_URL:-https://github.com}/${GITHUB_REPOSITORY:-IstiN/aiin-status}/actions/workflows/monitor.yml"
+fi
+msg=""
+if [[ -n "$ns_alert" ]]; then
+  if [[ ${#failures[@]} -eq 0 ]]; then
+    msg+="⚠️ DNS warning (HTTP-проверки пока проходят, вероятно из кешей):"$'\n'
+  else
+    msg+="🔴 DNS:"$'\n'
+  fi
+  msg+="$ns_alert"$'\n'
+fi
+if [[ ${#failures[@]} -gt 0 ]]; then
+  msg+="🔴 AIIN monitor: ${#failures[@]} probe(s) failed (persisted after retries):"$'\n'"${failures[*]}"$'\n'
+fi
+msg+="run: $run_url (доказательства: артефакт dns-evidence-*)"
 
 # Telegram alert (best-effort: alerting problems must not mask probe results).
 chat_id="${AIN_TG_CHAT_ID:-}"
 token="${AIN_TG_BOT_TOKEN:-}"
-if [[ -z "$token" ]]; then
+if [[ "${AIN_ALERT_SUPPRESS:-0}" == "1" ]]; then
+  echo "Alert suppressed (AIN_ALERT_SUPPRESS=1). Message would have been:"
+  printf '%s\n' "$msg"
+elif [[ -z "$token" ]]; then
   echo "WARN: no bot token (AIN_TG_BOT_TOKEN env) — alert not sent"
 elif [[ ! "$chat_id" =~ ^-?[0-9]+$ ]]; then
   echo "WARN: AIN_TG_CHAT_ID is unset or still the placeholder — owner must set the repo variable; alert not sent"
 else
-  msg="🔴 AIIN monitor: ${#failures[@]} probe(s) failed (persisted after a ${RETRY_DELAY}s retry):
-${failures[*]}
-run: ${GITHUB_SERVER_URL:-https://github.com}/${GITHUB_REPOSITORY:-IstiN/aiin-status}/actions/workflows/monitor.yml"
   if curl -fsS -m 15 -X POST "https://api.telegram.org/bot${token}/sendMessage" \
       --data-urlencode "chat_id=${chat_id}" \
       --data-urlencode "text=${msg}" > /dev/null; then

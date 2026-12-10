@@ -5,7 +5,10 @@ name: Monitor
 # GitHub-hosted minutes. Logs here are PUBLIC: nothing secret is printed, the
 # chat id and bot token are repo secrets (GitHub masks them), and every probed
 # host is already public.
-# Probes: monitor/monitor_probes.sh. Keepalive: .github/workflows/keepalive.yml.
+# Probes: monitor/monitor_probes.sh (HTTP) + monitor/ns_probe.py (direct queries
+# to the authoritative nameservers ns1/ns2.activeby.net, UDP+TCP).
+# DNS history (one CSV line per run) is committed to the dns-log branch;
+# failure evidence is uploaded as an artifact (90 days). Keepalive: keepalive.yml.
 
 on:
   schedule:
@@ -17,9 +20,14 @@ on:
         description: Send one short Telegram test message (verifies the bot token and chat id)
         type: boolean
         default: false
+      simulate_dead_ns:
+        description: 'TEST the failure path: point ns1, ns2 or both at 192.0.2.1 (never answers). Alerts are suppressed and no history is written.'
+        type: choice
+        options: [none, ns1, ns2, both]
+        default: none
 
 permissions:
-  contents: read
+  contents: write   # only to append to the dns-log branch
 
 concurrency:
   group: monitor-production
@@ -29,12 +37,17 @@ jobs:
   probe:
     name: Production probes
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 15
     env:
       # Both are repo SECRETS (not variables) so they are masked in public logs:
       #   gh secret set AIN_TG_CHAT_ID ; gh secret set TELEGRAM_BOT_TOKEN
       AIN_TG_CHAT_ID: ${{ secrets.AIN_TG_CHAT_ID }}
       AIN_TG_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      AIN_NS_OUT: /tmp/ain-ns
+      AIN_NS_ALERT_FILE: /tmp/ain-ns/ns_alert.txt
+      AIN_DNS_FLAG: /tmp/ain_dns_flag
+      AIN_NS_OVERRIDE: ${{ (github.event_name == 'workflow_dispatch' && inputs.simulate_dead_ns != 'none') && inputs.simulate_dead_ns || '' }}
+      AIN_ALERT_SUPPRESS: ${{ (github.event_name == 'workflow_dispatch' && inputs.simulate_dead_ns != 'none') && '1' || '0' }}
     steps:
       - name: Check alert config is present
         run: |
@@ -56,5 +69,55 @@ jobs:
         with:
           persist-credentials: false
           sparse-checkout: monitor
+      - name: Authoritative NS probes (ns1/ns2.activeby.net, UDP+TCP)
+        id: ns
+        run: python3 monitor/ns_probe.py
       - name: Probe production surface
+        id: http
         run: bash monitor/monitor_probes.sh
+      - name: Collect DNS evidence (only on a DNS-related failure)
+        id: evidence
+        if: always()
+        run: python3 monitor/dns_evidence.py
+      - name: Upload DNS evidence
+        if: always() && steps.evidence.outputs.evidence == '1'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.evidence.outputs.evidence_name }}
+          path: ${{ steps.evidence.outputs.evidence_file }}
+          retention-days: 90
+      - name: Link the evidence in the run summary
+        if: always() && steps.evidence.outputs.evidence == '1'
+        run: |
+          echo "### DNS evidence captured" >> "$GITHUB_STEP_SUMMARY"
+          echo "Artifact **${{ steps.evidence.outputs.evidence_name }}** (kept 90 days) is attached to this run." >> "$GITHUB_STEP_SUMMARY"
+      - name: Checkout dns-log branch (history)
+        if: always() && steps.ns.outcome == 'success' && env.AIN_NS_OVERRIDE == ''
+        uses: actions/checkout@v5
+        with:
+          ref: dns-log
+          path: dns-log
+          persist-credentials: true
+      - name: Append NS results to the dns-log branch
+        if: always() && steps.ns.outcome == 'success' && env.AIN_NS_OVERRIDE == ''
+        working-directory: dns-log
+        run: |
+          month="$(date -u +%Y-%m)"
+          f="ns-runs-${month}.csv"
+          [[ -f "$f" ]] || cp "${AIN_NS_OUT}/ns_header.csv" "$f"
+          cat "${AIN_NS_OUT}/ns_run_row.csv" >> "$f"
+          if [[ -s "${AIN_NS_OUT}/ns_failure_rows.csv" ]]; then
+            [[ -f ns-failures.csv ]] || echo 'ts_utc,run_id,ns,ip,proto,qname,qtype,attempt,result,rcode,ms,outcome' > ns-failures.csv
+            cat "${AIN_NS_OUT}/ns_failure_rows.csv" >> ns-failures.csv
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "dns-log: run ${GITHUB_RUN_ID} ${{ github.event_name }}"
+          # Pushes made with GITHUB_TOKEN do not trigger workflows, so this cannot
+          # loop. Retry on a non-fast-forward (a manual run racing the schedule).
+          for i in 1 2 3 4 5; do
+            git push -q origin HEAD:dns-log && exit 0
+            git pull -q --rebase origin dns-log || true
+          done
+          echo "::warning::could not push the dns-log history after 5 tries"
