@@ -1,0 +1,2 @@
+ts_utc,run_id,event,runner_ip,incident,ns1_udp_A,ns1_udp_SOA,ns1_tcp_A,ns1_tcp_SOA,ns2_udp_A,ns2_udp_SOA,ns2_tcp_A,ns2_tcp_SOA,ns1_serial,ns2_serial,max_attempts
+2026-12-10T19:49:55Z,48632746379,workflow_dispatch,52.165.213.185,0,ok:152,ok:152,ok:302,ok:300,ok:144,ok:150,ok:288,ok:293,2026120201,2026120201,1
