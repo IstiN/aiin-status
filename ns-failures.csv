@@ -7,3 +7,5 @@ ts_utc,run_id,ns,ip,proto,qname,qtype,attempt,result,rcode,ms,outcome
 2026-12-11T10:15:44Z,48761913831,ns2,178.159.240.120,tcp,aiin.by,SOA,1,error:ConnectionResetError,,232.4,recovered
 2026-12-11T10:55:35Z,48768225941,ns1,178.159.252.109,udp,obs.aiin.by,A,1,timeout,,3002.5,recovered
 2026-12-11T10:55:35Z,48768225941,ns1,178.159.252.109,udp,aiin.by,SOA,1,timeout,,3003.2,recovered
+2026-12-11T13:31:35Z,48792862205,ns2,178.159.240.120,tcp,obs.aiin.by,A,1,error:ConnectionResetError,,338.0,recovered
+2026-12-11T13:31:35Z,48792862205,ns2,178.159.240.120,tcp,aiin.by,SOA,1,error:ConnectionResetError,,333.8,recovered
