@@ -390,7 +390,7 @@ fi
 if [[ ${#failures[@]} -gt 0 ]]; then
   msg+="🔴 AIIN monitor: ${#failures[@]} probe(s) failed (persisted after retries):"$'\n'"${failures[*]}"$'\n'
 fi
-msg+="run: $run_url (доказательства: артефакт dns-evidence-*)"
+msg+="run: $run_url (доказательства: артефакт dns-evidence-* или tcp-evidence-*)"
 
 # Telegram alert (best-effort: alerting problems must not mask probe results).
 chat_id="${AIN_TG_CHAT_ID:-}"
