@@ -132,9 +132,9 @@ def main():
     out('## Route to %s (best effort, TCP/443)' % PROD_IP)
     tr = shutil.which('traceroute')
     if tr:
-        out(run(['sudo', '-n', tr, '-T', '-p', '443', '-n', '-m', '18', '-w', '1', '-q', '1', PROD_IP], 45))
+        out(run(['sudo', '-n', tr, '-T', '-p', '443', '-n', '-m', '14', '-w', '1', '-q', '1', PROD_IP], 25))
     elif shutil.which('tracepath'):
-        out(run(['tracepath', '-n', '-m', '18', PROD_IP], 45))
+        out(run(['tracepath', '-n', '-m', '12', PROD_IP], 20))
     else:
         out('no traceroute/tracepath on this runner')
     name = 'tcp-evidence-%s' % now.strftime('%Y%m%dT%H%M%SZ')
