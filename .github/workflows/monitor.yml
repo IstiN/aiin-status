@@ -20,6 +20,10 @@ on:
         description: Send one short Telegram test message (verifies the bot token and chat id)
         type: boolean
         default: false
+      collect_tcp_evidence:
+        description: 'Force the TCP evidence step (check-host.net + connects) even though all probes pass - to test it'
+        type: boolean
+        default: false
       simulate_dead_ns:
         description: 'TEST the failure path: point ns1, ns2 or both at 192.0.2.1 (never answers). Alerts are suppressed and no history is written.'
         type: choice
@@ -46,6 +50,7 @@ jobs:
       AIN_NS_OUT: /tmp/ain-ns
       AIN_NS_ALERT_FILE: /tmp/ain-ns/ns_alert.txt
       AIN_DNS_FLAG: /tmp/ain_dns_flag
+      AIN_TCP_FORCE: ${{ (github.event_name == 'workflow_dispatch' && inputs.collect_tcp_evidence) && '1' || '0' }}
       AIN_NS_OVERRIDE: ${{ (github.event_name == 'workflow_dispatch' && inputs.simulate_dead_ns != 'none') && inputs.simulate_dead_ns || '' }}
       AIN_ALERT_SUPPRESS: ${{ (github.event_name == 'workflow_dispatch' && inputs.simulate_dead_ns != 'none') && '1' || '0' }}
     steps:
@@ -91,6 +96,22 @@ jobs:
         run: |
           echo "### DNS evidence captured" >> "$GITHUB_STEP_SUMMARY"
           echo "Artifact **${{ steps.evidence.outputs.evidence_name }}** (kept 90 days) is attached to this run." >> "$GITHUB_STEP_SUMMARY"
+      - name: Collect TCP evidence (only when the HTTP probes failed)
+        id: tcpev
+        if: always() && (steps.http.outcome == 'failure' || env.AIN_TCP_FORCE == '1')
+        run: python3 monitor/tcp_evidence.py
+      - name: Upload TCP evidence
+        if: always() && steps.tcpev.outputs.evidence == '1'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.tcpev.outputs.evidence_name }}
+          path: ${{ steps.tcpev.outputs.evidence_file }}
+          retention-days: 90
+      - name: Link the TCP evidence in the run summary
+        if: always() && steps.tcpev.outputs.evidence == '1'
+        run: |
+          echo "### TCP evidence captured" >> "$GITHUB_STEP_SUMMARY"
+          echo "Artifact **${{ steps.tcpev.outputs.evidence_name }}** (kept 90 days): connects from this runner + check-host.net from independent nodes." >> "$GITHUB_STEP_SUMMARY"
       - name: Checkout dns-log branch (history)
         if: always() && steps.ns.outcome == 'success' && env.AIN_NS_OVERRIDE == ''
         uses: actions/checkout@v5
