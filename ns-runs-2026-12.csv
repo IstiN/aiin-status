@@ -378,3 +378,4 @@ ts_utc,run_id,event,runner_ip,incident,ns1_udp_A,ns1_udp_SOA,ns1_tcp_A,ns1_tcp_S
 2026-12-14T00:41:25Z,49186661704,schedule,20.169.58.150,0,ok:167,ok:165,ok:329,ok:332,ok:157,ok:162,ok:311,ok:311,2026120201,2026120201,1
 2026-12-14T01:05:29Z,49189297573,schedule,3.42.157.144,0,ok:193,ok:192,ok:372,ok:364,ok:188,ok:192,ok:382,ok:364,2026120201,2026120201,1
 2026-12-14T01:27:42Z,49191832928,schedule,172.132.54.80,0,ok:152,ok:154,ok:302,ok:313,ok:162,ok:163,ok:323,ok:316,2026120201,2026120201,1
+2026-12-14T01:48:13Z,49193941272,schedule,57.154.13.116,0,timeout,timeout,error:ConnectionResetError,error:ConnectionResetError,timeout,timeout,timeout,timeout,2026120201,2026120201,4
