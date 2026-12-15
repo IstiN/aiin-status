@@ -544,3 +544,4 @@ ts_utc,run_id,event,runner_ip,incident,ns1_udp_A,ns1_udp_SOA,ns1_tcp_A,ns1_tcp_S
 2026-12-15T15:31:39Z,49577008839,schedule,20.97.191.97,0,ok:127,ok:127,ok:264,ok:258,ok:114,ok:110,ok:220,ok:219,2026120201,2026120201,1
 2026-12-15T15:43:19Z,49579259146,schedule,3.42.157.170,1,timeout,timeout,timeout,timeout,ok:195,ok:199,ok:367,ok:366,,2026120201,4
 2026-12-15T15:50:58Z,49580953928,schedule,3.42.157.129,1,timeout,timeout,timeout,timeout,ok:187,ok:186,ok:391,ok:378,,2026120201,4
+2026-12-15T15:56:44Z,49582570440,schedule,20.171.196.27,0,ok:175,ok:170,ok:343,ok:338,ok:162,ok:153,ok:304,ok:310,2026120201,2026120201,1
