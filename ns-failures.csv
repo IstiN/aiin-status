@@ -133,3 +133,12 @@ ts_utc,run_id,ns,ip,proto,qname,qtype,attempt,result,rcode,ms,outcome
 2026-12-15T15:50:55Z,49580953928,ns1,178.159.252.109,udp,aiin.by,SOA,4,timeout,,3002.1,persistent
 2026-12-15T15:50:55Z,49580953928,ns1,178.159.252.109,tcp,obs.aiin.by,A,4,timeout,,3001.8,persistent
 2026-12-15T15:50:55Z,49580953928,ns1,178.159.252.109,tcp,aiin.by,SOA,4,timeout,,3002.5,persistent
+2026-12-16T05:18:45Z,49725360705,ns1,178.159.252.109,udp,obs.aiin.by,A,1,timeout,,3003.6,recovered
+2026-12-16T05:18:45Z,49725360705,ns1,178.159.252.109,udp,aiin.by,SOA,1,timeout,,3003.2,recovered
+2026-12-16T05:18:45Z,49725360705,ns2,178.159.240.120,udp,obs.aiin.by,A,1,timeout,,3003.3,recovered
+2026-12-16T05:18:45Z,49725360705,ns2,178.159.240.120,udp,aiin.by,SOA,1,timeout,,3002.6,recovered
+2026-12-16T05:19:13Z,49725360705,ns1,178.159.252.109,udp,obs.aiin.by,A,2,timeout,,3003.3,recovered
+2026-12-16T05:19:13Z,49725360705,ns1,178.159.252.109,udp,aiin.by,SOA,2,timeout,,3003.4,recovered
+2026-12-16T05:19:13Z,49725360705,ns2,178.159.240.120,udp,aiin.by,SOA,2,timeout,,3003.1,recovered
+2026-12-16T05:19:41Z,49725360705,ns1,178.159.252.109,udp,aiin.by,SOA,3,timeout,,3001.7,recovered
+2026-12-16T05:19:41Z,49725360705,ns2,178.159.240.120,udp,aiin.by,SOA,3,timeout,,3002.2,recovered
