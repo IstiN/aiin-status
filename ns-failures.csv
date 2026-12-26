@@ -240,3 +240,14 @@ ts_utc,run_id,ns,ip,proto,qname,qtype,attempt,result,rcode,ms,outcome
 2026-12-25T21:46:00Z,51852572819,ns2,178.159.240.120,tcp,obs.aiin.by,A,2,error:ConnectionResetError,,276.6,recovered
 2026-12-25T23:10:21Z,51862193872,ns1,178.159.252.109,tcp,obs.aiin.by,A,1,error:ConnectionResetError,,375.0,recovered
 2026-12-25T23:10:21Z,51862193872,ns1,178.159.252.109,tcp,aiin.by,SOA,1,error:ConnectionResetError,,376.2,recovered
+2026-12-26T20:36:36Z,52005196257,ns1,178.159.252.109,udp,aiin.by,SOA,1,timeout,,3003.2,recovered
+2026-12-26T20:36:36Z,52005196257,ns1,178.159.252.109,tcp,obs.aiin.by,A,1,timeout,,3003.2,persistent
+2026-12-26T20:36:36Z,52005196257,ns1,178.159.252.109,tcp,aiin.by,SOA,1,timeout,,3003.1,persistent
+2026-12-26T20:37:04Z,52005196257,ns1,178.159.252.109,udp,aiin.by,SOA,2,timeout,,3003.4,recovered
+2026-12-26T20:37:04Z,52005196257,ns1,178.159.252.109,tcp,obs.aiin.by,A,2,timeout,,3003.1,persistent
+2026-12-26T20:37:04Z,52005196257,ns1,178.159.252.109,tcp,aiin.by,SOA,2,timeout,,3002.9,persistent
+2026-12-26T20:37:32Z,52005196257,ns1,178.159.252.109,udp,aiin.by,SOA,3,timeout,,3003.1,recovered
+2026-12-26T20:37:32Z,52005196257,ns1,178.159.252.109,tcp,obs.aiin.by,A,3,timeout,,3003.2,persistent
+2026-12-26T20:37:32Z,52005196257,ns1,178.159.252.109,tcp,aiin.by,SOA,3,timeout,,3003.1,persistent
+2026-12-26T20:38:00Z,52005196257,ns1,178.159.252.109,tcp,obs.aiin.by,A,4,timeout,,3003.3,persistent
+2026-12-26T20:38:00Z,52005196257,ns1,178.159.252.109,tcp,aiin.by,SOA,4,timeout,,3003.2,persistent
