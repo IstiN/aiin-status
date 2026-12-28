@@ -406,3 +406,4 @@ ts_utc,run_id,ns,ip,proto,qname,qtype,attempt,result,rcode,ms,outcome
 2026-12-28T20:47:02Z,52382040602,ns1,178.159.252.109,udp,aiin.by,SOA,4,timeout,,3003.2,persistent
 2026-12-28T20:47:02Z,52382040602,ns1,178.159.252.109,tcp,obs.aiin.by,A,4,timeout,,3003.2,persistent
 2026-12-28T20:47:02Z,52382040602,ns1,178.159.252.109,tcp,aiin.by,SOA,4,timeout,,3003.2,persistent
+2026-12-28T21:25:45Z,52388875544,ns1,178.159.252.109,tcp,obs.aiin.by,A,1,error:ConnectionResetError,,332.9,recovered
