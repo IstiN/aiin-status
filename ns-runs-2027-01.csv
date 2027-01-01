@@ -73,3 +73,4 @@ ts_utc,run_id,event,runner_ip,incident,ns1_udp_A,ns1_udp_SOA,ns1_tcp_A,ns1_tcp_S
 2027-01-01T13:27:24Z,53144797418,schedule,3.42.157.93,1,timeout,timeout,timeout,timeout,ok:184,ok:187,ok:401,ok:369,,2026122303,4
 2027-01-01T13:38:21Z,53146009368,schedule,98.89.53.239,1,timeout,timeout,timeout,timeout,ok:119,ok:110,ok:217,ok:232,,2026122303,4
 2027-01-01T13:46:56Z,53146959324,schedule,3.42.157.168,1,timeout,timeout,timeout,timeout,ok:185,ok:188,ok:380,ok:397,,2026122303,4
+2027-01-01T13:55:09Z,53148047799,schedule,52.173.237.22,0,ok:143,ok:141,ok:286,ok:285,ok:141,ok:146,ok:272,ok:281,2026122303,2026122303,1
